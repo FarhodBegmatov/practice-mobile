@@ -1,0 +1,66 @@
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { useAuthStore } from '../../src/store/useAuthStore';
+import { useRouter } from 'expo-router';
+import { useState, useEffect } from 'react';
+import { Calendar, CheckCircle2, XCircle, Clock, MapPin, ChevronRight, WifiOff, Cloud } from 'lucide-react-native';
+import api from '../../src/api/axios';
+import { useNetwork } from '../../src/hooks/useNetwork';
+
+export default function Home() {
+  const { user } = useAuthStore();
+  const router = useRouter();
+  const { isConnected, isSyncing } = useNetwork();
+  const [loading, setLoading] = useState(false);
+  const [todayAttendance, setTodayAttendance] = useState<any>(null);
+
+  const fetchTodayStatus = async () => {
+    if (!isConnected) return;
+    setLoading(true);
+    try {
+      const response = await api.get('/attendance/today');
+      setTodayAttendance(response.data.data);
+    } catch (e) {
+      console.error('Failed to fetch today status', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTodayStatus();
+  }, [isConnected, isSyncing]);
+
+  const today = new Date().toLocaleDateString('uz-UZ', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+
+  return (
+    <ScrollView 
+      style={styles.container}
+      className="bg-gray-50 flex-1"
+      refreshControl={
+        <RefreshControl refreshing={loading} onRefresh={fetchTodayStatus} />
+      }
+    >
+      {/* Offline/Sync Indicators */}
+      {isSyncing && (
+        <View className="bg-blue-600 py-1 px-6 flex-row items-center justify-center">
+          <ActivityIndicator size="small" color="#fff" />
+          <Text className="text-white text-[10px] font-bold ml-2">Sinxronizatsiya...</Text>
+        </View>
+      )}
+      {!isConnected && (
+        <View className="bg-orange-500 py-1 px-6 flex-row items-center justify-center">
+          <WifiOff size={11} color="#fff" />
+          <Text className="text-white text-[10px] font-bold ml-2 uppercase">Internet uzilgan — Offline rejim</Text>
+        </View>
+      )}
+
+      {/* Header Section */}
+      <View className="bg-blue-600 pt-16 pb-12 px-6 rounded-b-[40px]" style={styles.header}>
+        <Text className="text-blue-100 text-lg font-medium">{today}</Text>
+        <Text className="text-white text-3xl font-bold mt-1">Salom, {user?.name?.split(' ')[0]}! 👋</Text>
+        <Text className="text-blue-100 mt-2 opacity-90">{user?.organization?.name || 'Tashkilot nomi'}</Text>
+      </View>
