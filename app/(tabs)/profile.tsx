@@ -113,6 +113,14 @@ export default function Profile() {
             </View>
 
             <View style={styles.infoRow}>
+              <View style={styles.infoIconBg}><Phone size={18} color="#F59E0B" /></View>
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>TELEFON RAQAMI</Text>
+                <Text style={styles.infoValue}>{user?.phone || 'Kiritilmagan'}</Text>
+              </View>
+            </View>
+
+            <View style={styles.infoRow}>
               <View style={styles.infoIconBg}><Mail size={18} color="#065F46" /></View>
               <View style={styles.infoContent}>
                 <Text style={styles.infoLabel}>EMAIL</Text>

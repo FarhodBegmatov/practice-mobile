@@ -18,6 +18,7 @@ import {
 import { useAuthStore } from '../../src/store/useAuthStore';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { 
   ClipboardList, 
   Plus, 
@@ -48,8 +49,8 @@ export default function Tasks() {
   const [loading, setLoading] = useState(false);
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [description, setDescription] = useState('');
-  const [selectedImage, setSelectedImage] = useState<any>(null);
-  const [selectedDocument, setSelectedDocument] = useState<any>(null);
+  const [selectedImages, setSelectedImages] = useState<any[]>([]);
+  const [selectedDocuments, setSelectedDocuments] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [todayAttendance, setTodayAttendance] = useState<any>(null);
 
@@ -76,28 +77,42 @@ export default function Tasks() {
   }, [isConnected, isSyncing]);
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.7,
-    });
-    if (!result.canceled) {
-      setSelectedImage({
-        uri: result.assets[0].uri,
-        name: result.assets[0].fileName || 'image.jpg',
-        type: 'image/jpeg'
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        selectionLimit: 10, // Bir vaqtda 10 tagacha rasm
+        allowsEditing: false, // Qirqish oynasini butunlay o'chiramiz
+        quality: 0.7,
       });
+      
+      if (!result.canceled && result.assets) {
+        const newImages = result.assets.map(asset => ({
+          uri: asset.uri,
+          name: asset.fileName || `image-${Date.now()}.jpg`,
+          type: 'image/jpeg'
+        }));
+        setSelectedImages(prev => [...prev, ...newImages]);
+      }
+    } catch (e) {
+      console.error('Image picking error:', e);
+      Alert.alert('Xatolik', 'Rasmni tanlashda xatolik yuz berdi');
     }
   };
 
   const pickDocument = async () => {
-    const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+    const result = await DocumentPicker.getDocumentAsync({ 
+      type: '*/*',
+      multiple: true 
+    });
+    
     if (!result.canceled) {
-      setSelectedDocument({
-        uri: result.assets[0].uri,
-        name: result.assets[0].name,
-        type: result.assets[0].mimeType || 'application/octet-stream'
-      });
+      const newDocs = result.assets.map(asset => ({
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType || 'application/octet-stream'
+      }));
+      setSelectedDocuments(prev => [...prev, ...newDocs]);
     }
   };
 
@@ -117,8 +132,8 @@ export default function Tasks() {
         await SyncService.addToQueue({
           attendance_id: todayAttendance.id,
           description: description,
-          image: selectedImage,
-          document: selectedDocument
+          images: selectedImages,
+          documents: selectedDocuments
         });
         Alert.alert('Offline saqlandi', 'Internet qaytgach avtomatik yuboriladi');
         resetForm();
@@ -127,12 +142,34 @@ export default function Tasks() {
         const formData = new FormData();
         formData.append('attendance_id', todayAttendance.id.toString());
         formData.append('description', description);
-        if (selectedImage) formData.append('image', selectedImage as any);
-        if (selectedDocument) formData.append('document', selectedDocument as any);
+        
+        // Bir nechta rasmlarni yuborish
+        for (const img of selectedImages) {
+          const optimized = await ImageManipulator.manipulateAsync(
+            img.uri,
+            [{ resize: { width: 1024 } }],
+            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
+          );
+          formData.append('images[]', { 
+            uri: optimized.uri, 
+            name: img.name, 
+            type: 'image/jpeg' 
+          } as any);
+        }
+
+        // Bir nechta hujjatlarni yuborish
+        selectedDocuments.forEach(doc => {
+          formData.append('documents[]', {
+            uri: doc.uri,
+            name: doc.name,
+            type: doc.type
+          } as any);
+        });
 
         const response = await api.post('/attendance/logs', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
+        
         if (response.data.status) {
           Alert.alert('Muvaffaqiyatli', 'Hisobot yuborildi');
           resetForm();
@@ -148,8 +185,8 @@ export default function Tasks() {
 
   const resetForm = () => {
     setDescription('');
-    setSelectedImage(null);
-    setSelectedDocument(null);
+    setSelectedImages([]);
+    setSelectedDocuments([]);
     setIsFormVisible(false);
   };
 
@@ -210,30 +247,34 @@ export default function Tasks() {
               <View style={styles.attachmentRow}>
                 <TouchableOpacity style={styles.attachmentBtn} onPress={pickImage}>
                   <LucideImage size={20} color="#64748B" />
-                  <Text style={styles.attachmentBtnText}>Rasm</Text>
+                  <Text style={styles.attachmentBtnText}>Rasm qo'shish</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.attachmentBtn} onPress={pickDocument}>
                   <FileUp size={20} color="#64748B" />
-                  <Text style={styles.attachmentBtnText}>Fayl</Text>
+                  <Text style={styles.attachmentBtnText}>Fayl qo'shish</Text>
                 </TouchableOpacity>
               </View>
 
-              {(selectedImage || selectedDocument) && (
+              {(selectedImages.length > 0 || selectedDocuments.length > 0) && (
                 <View style={styles.previewSection}>
-                  {selectedImage && (
-                    <View style={styles.previewItem}>
+                  {selectedImages.map((img, idx) => (
+                    <View key={`img-${idx}`} style={styles.previewItem}>
                       <ImageIcon size={14} color="#10B981" />
-                      <Text style={styles.previewText} numberOfLines={1}>{selectedImage.name}</Text>
-                      <TouchableOpacity onPress={() => setSelectedImage(null)}><X size={14} color="#94A3B8" /></TouchableOpacity>
+                      <Text style={styles.previewText} numberOfLines={1}>{img.name}</Text>
+                      <TouchableOpacity onPress={() => setSelectedImages(prev => prev.filter((_, i) => i !== idx))}>
+                        <X size={14} color="#94A3B8" />
+                      </TouchableOpacity>
                     </View>
-                  )}
-                  {selectedDocument && (
-                    <View style={[styles.previewItem, { borderColor: '#DBEAFE' }]}>
+                  ))}
+                  {selectedDocuments.map((doc, idx) => (
+                    <View key={`doc-${idx}`} style={[styles.previewItem, { borderColor: '#DBEAFE' }]}>
                       <File size={14} color="#3B82F6" />
-                      <Text style={[styles.previewText, { color: '#3B82F6' }]} numberOfLines={1}>{selectedDocument.name}</Text>
-                      <TouchableOpacity onPress={() => setSelectedDocument(null)}><X size={14} color="#94A3B8" /></TouchableOpacity>
+                      <Text style={[styles.previewText, { color: '#3B82F6' }]} numberOfLines={1}>{doc.name}</Text>
+                      <TouchableOpacity onPress={() => setSelectedDocuments(prev => prev.filter((_, i) => i !== idx))}>
+                        <X size={14} color="#94A3B8" />
+                      </TouchableOpacity>
                     </View>
-                  )}
+                  ))}
                 </View>
               )}
 

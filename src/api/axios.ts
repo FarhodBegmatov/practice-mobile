@@ -2,12 +2,8 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
 import Constants from 'expo-constants';
-
-const API_URL = 'https://tangy-cougars-burn.loca.lt/api/v1';
-
+export const API_URL = 'http://172.16.2.165:8000/api/v1';
 const getBaseURL = () => {
-  // Public Localtunnel URL for cross-network connectivity
-  // If this changes, update the API_URL constant above
   return API_URL;
 };
 
@@ -16,7 +12,6 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
-    'Bypass-Tunnel-Reminder': 'true',
   },
 });
 
@@ -38,8 +33,19 @@ api.interceptors.response.use(
   (response) => {
     return response;
   },
-  async (error) => {
-    if (error.response && error.response.status === 401) {
+  async (error: any) => {
+    const { config, response } = error;
+    
+    // Retry logic for 503 errors (Service Unavailable / Tunnel Issues)
+    if (response && response.status === 503 && !config._retry) {
+      config._retry = true;
+      // Exponential backoff or simple delay can be used here
+      return new Promise(resolve => {
+        setTimeout(() => resolve(api(config)), 1500);
+      });
+    }
+
+    if (response && response.status === 401) {
       // Token exists but is invalid/expired
       await SecureStore.deleteItemAsync('auth_token');
       // Later we can trigger a Zustand action here or use event emitter

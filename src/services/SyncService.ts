@@ -13,8 +13,8 @@ export interface UnsentLog {
   id: string;
   attendance_id: number;
   description: string;
-  image?: LogFile;
-  document?: LogFile;
+  images?: LogFile[];
+  documents?: LogFile[];
   timestamp: string;
 }
 
@@ -60,20 +60,24 @@ class SyncService {
         formData.append('attendance_id', item.attendance_id.toString());
         formData.append('description', item.description);
         
-        if (item.image) {
-          formData.append('image', {
-            uri: item.image.uri,
-            name: item.image.name,
-            type: item.image.type,
-          } as any);
+        if (item.images && item.images.length > 0) {
+          item.images.forEach(img => {
+            formData.append('images[]', {
+              uri: img.uri,
+              name: img.name,
+              type: img.type,
+            } as any);
+          });
         }
 
-        if (item.document) {
-          formData.append('document', {
-            uri: item.document.uri,
-            name: item.document.name,
-            type: item.document.type,
-          } as any);
+        if (item.documents && item.documents.length > 0) {
+          item.documents.forEach(doc => {
+            formData.append('documents[]', {
+              uri: doc.uri,
+              name: doc.name,
+              type: doc.type,
+            } as any);
+          });
         }
 
         const response = await api.post('/attendance/logs', formData, {
@@ -86,7 +90,6 @@ class SyncService {
         }
       } catch (e) {
         console.error(`Failed to sync item ${item.id}`, e);
-        // We keep it in the queue for the next retry if it's a network error
       }
     }
     

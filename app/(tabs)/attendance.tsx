@@ -1,4 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
+import * as ImageManipulator from 'expo-image-manipulator';
 import {
   View,
   Text,
@@ -7,363 +10,368 @@ import {
   Alert,
   ActivityIndicator,
   Image,
-  Dimensions,
   SafeAreaView,
   StatusBar,
-  Platform,
-  Animated,
+  Dimensions,
+  Platform
 } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Accelerometer } from 'expo-sensors';
+
+import { useCameraPermissions, CameraView } from 'expo-camera';
 import * as Location from 'expo-location';
 import { useAuthStore } from '../../src/store/useAuthStore';
-import { useRouter } from 'expo-router';
 import {
-  MapPin,
   RotateCcw,
   ShieldCheck,
-  AlertTriangle,
-  Lock,
-  Camera as CameraIcon,
   CheckCircle2,
-  ArrowLeft,
-  ArrowRight,
-  Smartphone,
+  AlertTriangle,
+  ArrowRightCircle,
+  MapPin,
+  FileText,
+  Camera as CameraIcon,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+
+import { useFaceDetection } from '../../src/hooks/useFaceDetection';
+import faceEngine from '../../src/utils/faceEngine';
 import api from '../../src/api/axios';
-import SyncService from '../../src/services/SyncService';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const { width } = Dimensions.get('window');
+const MODEL_URL = 'https://raw.githubusercontent.com/vladmandic/face-api/master/model/'; 
 
-type LivenessStep = 'idle' | 'tilt_right' | 'tilt_left' | 'done';
-
-const TILT_THRESHOLD = 0.35; // Accelerometer Y-axis tilt threshold
-
-export default function Attendance() {
+export default function AttendanceScreen() {
   const { user } = useAuthStore();
-  const router = useRouter();
+  const isFocused = useIsFocused();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<any>(null);
 
-  // Liveness state
-  const [livenessStep, setLivenessStep] = useState<LivenessStep>('idle');
-  const [livenessReady, setLivenessReady] = useState(false);
-  const progressAnim = useRef(new Animated.Value(0)).current;
-  const accelDataRef = useRef({ x: 0, y: 0, z: 0 });
+  const [hasStarted, setHasStarted] = useState(false);
 
-  // Capture state
-  const [capturedUri, setCapturedUri] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [processing, setProcessing] = useState(false);
+  // AI Hook Integration
+  const { 
+    stage, 
+    progress, 
+    message, 
+    capturedUri, 
+    capturedDescriptor, 
+    reset 
+  } = useFaceDetection(cameraRef, isFocused, hasStarted);
 
-  // Location & logs
+  // States
+  const [isLoading, setIsLoading] = useState(false);
+  const [isModelsLoaded, setIsModelsLoaded] = useState(false);
   const [isWithinRange, setIsWithinRange] = useState<boolean | null>(null);
   const [savedLocation, setSavedLocation] = useState<Location.LocationObject | null>(null);
-  const [todayLogs, setTodayLogs] = useState<any[]>([]);
-  const [pendingLogs, setPendingLogs] = useState<any[]>([]);
+  const [todayAttendance, setTodayAttendance] = useState<any>(null);
+  const [hasActivityLog, setHasActivityLog] = useState<boolean>(false);
 
-  const fetchData = async () => {
+  const [initError, setInitError] = useState(false);
+
+  // 1. Initial Load & Models
+  const initModels = async () => {
     try {
-      const logsRes = await api.get('/attendance/today-log');
-      setTodayLogs(logsRes.data.data || []);
-      const queue = await SyncService.getQueue();
-      setPendingLogs(queue);
-    } catch (e) {
-      console.error('Failed to fetch logs', e);
+      setIsLoading(true);
+      setInitError(false);
+      await faceEngine.init(MODEL_URL);
+      setIsModelsLoaded(true);
+    } catch (err) {
+      console.error('AI Init failed:', err);
+      setInitError(true);
+      Alert.alert('AI Error', 'Modellarni yuklab olishda xatolik. Internet aloqasini tekshiring.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const p = 0.017453292519943295;
-    const c = Math.cos;
-    const a = 0.5 - c((lat2 - lat1) * p) / 2 + c(lat1 * p) * c(lat2 * p) * (1 - c((lon2 - lon1) * p)) / 2;
-    return 12742 * Math.asin(Math.sqrt(a)) * 1000;
-  };
-
-  // ─── Accelerometer-based Liveness ───
   useEffect(() => {
-    if (capturedUri || livenessReady) return;
-
-    Accelerometer.setUpdateInterval(100);
-    const sub = Accelerometer.addListener(({ x, y, z }) => {
-      accelDataRef.current = { x, y, z };
-
-      setLivenessStep(prev => {
-        if (prev === 'idle') {
-          // Start challenge once device is somewhat stable
-          return 'tilt_right';
-        }
-        if (prev === 'tilt_right' && y > TILT_THRESHOLD) {
-          Animated.timing(progressAnim, { toValue: 0.5, duration: 300, useNativeDriver: false }).start();
-          return 'tilt_left';
-        }
-        if (prev === 'tilt_left' && y < -TILT_THRESHOLD) {
-          Animated.timing(progressAnim, { toValue: 1, duration: 300, useNativeDriver: false }).start();
-          return 'done';
-        }
-        return prev;
-      });
-    });
-
-    return () => sub.remove();
-  }, [capturedUri, livenessReady]);
-
-  useEffect(() => {
-    if (livenessStep === 'done' && !livenessReady) {
-      setLivenessReady(true);
-    }
-  }, [livenessStep]);
-
-  useEffect(() => {
-    fetchData();
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({});
-        setSavedLocation(loc);
-        const userGroup = user?.group as any;
-        if (userGroup?.lat && userGroup?.lng) {
-          const dist = calculateDistance(
-            loc.coords.latitude, loc.coords.longitude,
-            parseFloat(userGroup.lat), parseFloat(userGroup.lng)
-          );
-          setIsWithinRange(dist <= (userGroup.radius || 100));
-        } else {
-          setIsWithinRange(true);
-        }
-      }
-    })();
+    initModels();
   }, []);
 
-  const handleCapture = async () => {
-    if (!livenessReady) {
-      Alert.alert('Jonlilik tasdiqlanmadi', 'Iltimos, avval jonlilik tekshiruvini bajaring.');
-      return;
-    }
-    if (!cameraRef.current) return;
-    setProcessing(true);
+  // 2. Data Fetching (Attendance & Activity Logs)
+  const fetchData = async () => {
     try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.6 });
-      setCapturedUri(photo.uri);
-    } catch {
-      Alert.alert('Xatolik', 'Rasmga olishda muammo yuz berdi');
-    } finally {
-      setProcessing(false);
+      const attRes = await api.get('/attendance/today');
+      setTodayAttendance(attRes.data.data);
+
+      // Kunlik topshiriqni tekshirish (Departure uchun zarur)
+      const activityRes = await api.get('/student/activity-logs/today-check');
+      setHasActivityLog(activityRes.data.has_log);
+    } catch (e) {
+      console.error('Fetch error', e);
     }
   };
 
-  const hasSubmittedTask = todayLogs.length > 0 || pendingLogs.length > 0;
+  useFocusEffect(useCallback(() => { fetchData(); }, []));
 
+  // 3. Geofencing Logic
+  useEffect(() => {
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+
+      const loc = await Location.getCurrentPositionAsync({});
+      setSavedLocation(loc);
+      
+      const userGroup = user?.group as any;
+      if (userGroup?.lat && userGroup?.lng) {
+        const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+          const p = 0.017453292519943295;
+          const c = Math.cos;
+          const a = 0.5 - c((lat2 - lat1) * p)/2 + c(lat1 * p) * c(lat2 * p) * (1 - c((lon2 - lon1) * p))/2;
+          return 12742 * Math.asin(Math.sqrt(a)) * 1000;
+        };
+        const dist = calculateDistance(
+          loc.coords.latitude, loc.coords.longitude,
+          parseFloat(userGroup.lat), parseFloat(userGroup.lng)
+        );
+        setIsWithinRange(dist <= (userGroup.radius || 150));
+      } else {
+        setIsWithinRange(true);
+      }
+    })();
+  }, [user]);
+
+  // 4. Submit with Business Logic (Activity validation)
   const handleSubmit = async (type: 'arrival' | 'departure') => {
-    if (type === 'departure' && !hasSubmittedTask) {
-      Alert.alert('Topshiriq kutilmoqda', 'Ketishni tasdiqlash uchun avval hisobot yuboring.');
+    // Departure uchun xavfsizlik: Activity Log yuklangan bo'lishi shart
+    if (type === 'departure' && !hasActivityLog) {
+      Alert.alert(
+        'Topshiriq jo\'natilmagan',
+        'Bugungi kun uchun "Activity Log" (tashkilot hisoboti) yuklanmagan. Avval hisobotni to\'ldiring.',
+        [{ text: 'Tushunarli' }]
+      );
       return;
     }
-    if (!capturedUri) return;
-    setLoading(true);
+
+    if (!isWithinRange) {
+      Alert.alert('Xatolik', 'Siz belgilangan ish zonasidan tashqaridasiz');
+      return;
+    }
+
+    setIsLoading(true);
     try {
+      let descriptor = capturedDescriptor;
+      
+      // Agar descriptor hali olinmagan bo'lsa (yangi yengil hookda shunday)
+      // Uni rasmga qarab bir marta hisoblab olamiz
+      if (!descriptor && capturedUri) {
+        // ImageManipulator bilan rasmni optimallashtiramiz (descriptor uchun 150px yetarli)
+        const optimized = await ImageManipulator.manipulateAsync(
+          capturedUri,
+          [{ resize: { width: 160 } }],
+          { base64: true, format: ImageManipulator.SaveFormat.JPEG }
+        );
+        
+        const detection = await faceEngine.detectFace(optimized.base64!, true, true);
+        if (detection && detection.descriptor) {
+          descriptor = Array.from(detection.descriptor);
+        } else {
+          Alert.alert('Xatolik', 'Rasmda yuz aniqlanmadi. Qayta urinib ko\'ring.');
+          reset();
+          setIsLoading(false);
+          return;
+        }
+      }
+
       const formData = new FormData();
       formData.append('type', type);
-      formData.append('photo', { uri: capturedUri, name: 'face.jpg', type: 'image/jpeg' } as any);
+      descriptor?.forEach(val => formData.append('descriptor[]', String(val)));
+      
+      // Biometrik rasmni ham optimallashtiramiz (Submit vaqtidagi yuklamani kamaytirish uchun)
+      const finalPhoto = await ImageManipulator.manipulateAsync(
+        capturedUri!,
+        [{ resize: { width: 800 } }],
+        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+      );
+
+      formData.append('photo', { uri: finalPhoto.uri, name: 'biometric.jpg', type: 'image/jpeg' } as any);
+      
       if (savedLocation) {
         formData.append('latitude', String(savedLocation.coords.latitude));
         formData.append('longitude', String(savedLocation.coords.longitude));
       }
-      const response = await api.post('/attendance/face', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+
+      const res = await api.post('/attendance/face', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
-      if (response.data.status) {
-        Alert.alert('✅ Muvaffaqiyatli!', 'Davomatingiz qayd etildi!', [
-          { text: 'OK', onPress: () => router.replace('/(tabs)') },
-        ]);
-      } else {
-        Alert.alert('Xatolik', response.data.message || 'Server tekshiruvdan o\'tkizmadi');
-        resetState();
+
+      if (res.data.status) {
+        Alert.alert('Muvaffaqiyatli', 'Davomat muvaffaqiyatli saqlandi');
+        reset();
+        await fetchData();
       }
-    } catch (e: any) {
-      Alert.alert('Xatolik', e.response?.data?.message || 'Serverga ulanib bo\'lmadi');
-      resetState();
+    } catch (err: any) {
+      Alert.alert('Xatolik', err.response?.data?.message || 'Biometrik tekshiruv xatosi');
+      reset();
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const resetState = () => {
-    setCapturedUri(null);
-    setLivenessReady(false);
-    setLivenessStep('idle');
-    progressAnim.setValue(0);
-  };
-
-  // ─── Liveness UI helpers ───
-  const livenessColor = livenessStep === 'done' ? '#10B981' : '#2563EB';
-  const livenessInstruction = () => {
-    switch (livenessStep) {
-      case 'idle': return { icon: <Smartphone size={20} color="#fff" />, text: 'Telefonni tekis ushlab turing...' };
-      case 'tilt_right': return { icon: <ArrowRight size={20} color="#fff" />, text: 'Telefonni o\'ngga egilting' };
-      case 'tilt_left': return { icon: <ArrowLeft size={20} color="#fff" />, text: 'Endi chapga egilting' };
-      case 'done': return { icon: <CheckCircle2 size={20} color="#10B981" />, text: 'Jonlilik tasdiqlandi!' };
+  useEffect(() => {
+    if (!isFocused) {
+      setHasStarted(false);
+      reset();
     }
-  };
+  }, [isFocused]);
 
   if (!permission?.granted) {
     return (
       <View style={styles.centered}>
-        <CameraIcon size={80} color="#E2E8F0" />
-        <Text style={styles.permTitle}>Kamera ruxsati zarur</Text>
-        <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
-          <Text style={styles.permBtnText}>RUXSAT BERISH</Text>
+        <ShieldCheck size={60} color="#2563EB" />
+        <Text style={styles.title}>Kamera ruxsati zarur</Text>
+        <TouchableOpacity style={styles.primaryBtn} onPress={requestPermission}>
+          <Text style={styles.primaryBtnText}>Ruxsat berish</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  const instruction = livenessInstruction();
-
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={styles.safe}>
-
-        {/* Header */}
+      <SafeAreaView style={{ flex: 1 }}>
+        {/* Top Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.dateLabel}>Bosh sahifa • Davomat</Text>
-            <Text style={styles.headerTitle}>Biometrik Tekshiruv</Text>
-          </View>
-          {isWithinRange !== null && (
-            <View style={[styles.rangeBadge, { backgroundColor: isWithinRange ? '#ECFDF5' : '#FEF2F2' }]}>
-              <MapPin size={12} color={isWithinRange ? '#10B981' : '#EF4444'} />
-              <Text style={[styles.rangeText, { color: isWithinRange ? '#065F46' : '#991B1B' }]}>
-                {isWithinRange ? 'HUDUDDA' : 'TASHQARIDA'}
-              </Text>
+          <View style={styles.headerTop}>
+            <Text style={styles.logoText}>FaceID <Text style={{ color: '#2563EB' }}>Attendance</Text></Text>
+            <View style={styles.statusChip}>
+              <View style={[styles.statusDot, { backgroundColor: isModelsLoaded ? '#10B981' : '#F59E0B' }]} />
+              <Text style={styles.statusLabel}>{isModelsLoaded ? 'Offline Ready' : 'AI Loading...'}</Text>
             </View>
-          )}
+          </View>
+          {!isModelsLoaded && <ActivityIndicator color="#2563EB" />}
         </View>
 
-        <View style={styles.body}>
-          {/* Camera */}
-          <View style={styles.viewport}>
-            {!capturedUri ? (
-              <CameraView style={StyleSheet.absoluteFill} facing="front" ref={cameraRef} />
-            ) : (
-              <Image source={{ uri: capturedUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            )}
-
-            {/* Oval Guide */}
-            {!capturedUri && (
-              <View style={styles.hud} pointerEvents="none">
-                <View style={[styles.ovalGuide, { borderColor: livenessStep === 'done' ? '#10B981' : 'rgba(255,255,255,0.4)' }]} />
-
-                {/* Liveness Instruction */}
-                <View style={styles.instructionWrap}>
-                  <View style={styles.instructionGlass}>
-                    <View style={styles.instructionRow}>
-                      {instruction.icon}
-                      <Text style={[styles.instructionText, livenessStep === 'done' && { color: '#10B981' }]}>
-                        {instruction.text}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Progress Bar */}
-                  <View style={styles.progressBg}>
-                    <Animated.View style={[
-                      styles.progressFill,
-                      {
-                        width: progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                        backgroundColor: livenessColor
-                      }
-                    ]} />
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {/* Verified Overlay */}
-            {capturedUri && (
-              <View style={styles.verifiedOverlay} pointerEvents="none">
-                <CheckCircle2 size={48} color="#10B981" />
-                <Text style={styles.verifiedText}>Yuz va Jonlilik Tasdiqlandi</Text>
-              </View>
-            )}
-
-            {processing && (
-              <View style={styles.processingOverlay}>
-                <ActivityIndicator color="#fff" size="large" />
-                <Text style={styles.processingText}>Tekshirilmoqda...</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Controls */}
-          <View style={styles.controls}>
-            <View style={styles.securityRow}>
-              <View style={styles.securityIcon}>
-                <ShieldCheck size={20} color="#2563EB" />
-              </View>
-              <View>
-                <Text style={styles.securityTitle}>Anti-Spoofing Himoya</Text>
-                <Text style={styles.securitySub}>Akselerometr + Yuz + GPS birlashgan</Text>
-              </View>
+        <View style={styles.content}>
+          {todayAttendance?.check_in && todayAttendance?.check_out && !capturedUri ? (
+            <View style={styles.successCard}>
+              <CheckCircle2 size={80} color="#10B981" />
+              <Text style={styles.successTitle}>Davomat Yakunlandi</Text>
+              <Text style={styles.successDesc}>Bugun uchun barcha qaydlar saqlandi.</Text>
             </View>
+          ) : (
+            <View style={{ flex: 1 }}>
+              {(!todayAttendance?.check_in || (todayAttendance?.check_in && hasActivityLog)) ? (
+                <View style={styles.viewfinderContainer}>
+                  {initError ? (
+                    <View style={styles.errorContainer}>
+                      <AlertTriangle size={50} color="#EF4444" />
+                      <Text style={styles.errorTitle}>AI Modellar Yuklanmadi</Text>
+                      <Text style={styles.errorDesc}>Internet ulanishini tekshiring va qayta urining</Text>
+                      <TouchableOpacity style={styles.retryInitBtn} onPress={initModels}>
+                        <RotateCcw size={18} color="#fff" />
+                        <Text style={styles.retryInitText}>Qayta urinish</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : !hasStarted ? (
+                    <TouchableOpacity 
+                      style={styles.startScannerBtn} 
+                      onPress={() => setHasStarted(true)}
+                    >
+                      <View style={styles.startScannerIcon}>
+                        <CameraIcon size={40} color="#2563EB" />
+                      </View>
+                      <Text style={styles.startScannerTitle}>Kamerani ishga tushirish</Text>
+                      <Text style={styles.startScannerDesc}>Tizim yuzingizni tanishi uchun kameraga ruxsat bering</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    !capturedUri ? (
+                      <>
+                        <CameraView 
+                          style={styles.camera} 
+                          facing="front" 
+                          ref={cameraRef}
+                        />
+                        <View style={styles.scannerOverlay} pointerEvents="none">
+                          <View style={[
+                            styles.targetMask, 
+                            stage === 'SUCCESS' && styles.maskSuccess,
+                            stage === 'TIMEOUT' && styles.maskError
+                          ]} />
 
-            {!capturedUri ? (
-              <TouchableOpacity
-                style={[styles.captureBtn, !livenessReady && styles.captureBtnDisabled]}
-                onPress={handleCapture}
-                disabled={processing}
-              >
-                <LinearGradient
-                  colors={livenessReady ? ['#2563EB', '#1D4ED8'] : ['#94A3B8', '#64748B']}
-                  style={styles.captureBtnInner}
-                >
-                  {processing ? <ActivityIndicator color="#fff" /> : (
-                    <>
-                      <CameraIcon size={22} color="#fff" />
-                      <Text style={styles.captureBtnText}>
-                        {livenessReady ? 'RASMGA TUSHISH' : 'JONLILIK KUTILMOQDA...'}
-                      </Text>
-                    </>
+                          <View style={styles.instructionContainer}>
+                            <LinearGradient 
+                              colors={['rgba(0,0,0,0.8)', 'rgba(0,0,0,0.4)']} 
+                              style={styles.instructionBox}
+                            >
+                              <Text style={styles.instructionText}>{message}</Text>
+                              <View style={styles.progressBarBg}>
+                                <View style={[styles.progressBarFill, { width: `${progress}%` }]} />
+                              </View>
+                            </LinearGradient>
+                          </View>
+                        </View>
+                      </>
+                    ) : (
+                      <View style={styles.previewContainer}>
+                        <Image source={{ uri: capturedUri }} style={styles.camera} />
+                        <View style={styles.verifiedTag}>
+                          <ShieldCheck size={18} color="#10B981" />
+                          <Text style={styles.verifiedText}>LIVENESS VERIFIED</Text>
+                        </View>
+                      </View>
+                    )
                   )}
-                </LinearGradient>
-              </TouchableOpacity>
-            ) : (
-              <View>
-                <TouchableOpacity style={styles.primaryBtn} onPress={() => handleSubmit('arrival')} disabled={loading}>
-                  <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.primaryBtnInner}>
-                    {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>✅ KELISHNI TASDIQLASH</Text>}
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.secondaryBtn, !hasSubmittedTask && styles.disabledBtn]}
-                  onPress={() => handleSubmit('departure')}
-                  disabled={loading || !hasSubmittedTask}
-                >
-                  <View style={styles.row}>
-                    {!hasSubmittedTask && <Lock size={15} color="#94A3B8" style={{ marginRight: 8 }} />}
-                    <Text style={[styles.secondaryBtnText, !hasSubmittedTask && { color: '#94A3B8' }]}>
-                      KETISHNI TASDIQLASH
+                  {isLoading && <View style={styles.fullOverlay}><ActivityIndicator size="large" color="#fff" /></View>}
+                </View>
+              ) : (
+                <View style={styles.warningContainer}>
+                  <View style={styles.warningCard}>
+                    <AlertTriangle size={60} color="#F59E0B" />
+                    <Text style={styles.warningTitle}>Hisobot topshirilmagan</Text>
+                    <Text style={styles.warningDesc}>
+                      Dasturdan chiqishni (Ketish) qayd etish uchun avval bugungi "Activity Log" hisobotingizni yuboring.
                     </Text>
                   </View>
-                </TouchableOpacity>
+                </View>
+              )}
 
-                {!hasSubmittedTask && (
-                  <View style={styles.warningBox}>
-                    <AlertTriangle size={13} color="#EF4444" />
-                    <Text style={styles.warningText}>Ketishdan oldin kunlik hisobot yuboring</Text>
+              {/* Action Section */}
+              <View style={styles.actionSection}>
+                {capturedUri ? (
+                  <View>
+                    <TouchableOpacity 
+                      style={[
+                        styles.submitBtn,
+                        (!!todayAttendance?.check_in && !hasActivityLog) && { opacity: 0.5 }
+                      ]} 
+                      onPress={() => handleSubmit(!todayAttendance?.check_in ? 'arrival' : 'departure')}
+                      disabled={isLoading || (!!todayAttendance?.check_in && !hasActivityLog)}
+                    >
+                      <LinearGradient 
+                        colors={!todayAttendance?.check_in ? ['#2563EB', '#1D4ED8'] : ['#10B981', '#059669']} 
+                        style={styles.submitBtnGradient}
+                      >
+                        <Text style={styles.submitText}>
+                          {!todayAttendance?.check_in ? 'KELISHNI TASDIQLASH' : 'KETISHNI TASDIQLASH'}
+                        </Text>
+                        <ArrowRightCircle color="#fff" size={20} />
+                      </LinearGradient>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={styles.retryBtn} onPress={reset}>
+                      <RotateCcw size={16} color="#64748B" />
+                      <Text style={styles.retryText}>Qayta urinish</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.infoCard}>
+                     <View style={styles.infoItem}>
+                       <ShieldCheck size={18} color="#2563EB" />
+                       <Text style={styles.infoLabel}>3D Anti-Spoofing yoqilgan</Text>
+                     </View>
+                     <View style={styles.infoSeparator} />
+                     <View style={styles.infoItem}>
+                       <FileText size={18} color={hasActivityLog ? '#10B981' : '#F59E0B'} />
+                       <Text style={[styles.infoLabel, { color: hasActivityLog ? '#10B981' : '#F59E0B' }]}>
+                         {hasActivityLog ? 'Hisobot topshirilgan' : 'Hisobot kutilmoqda'}
+                       </Text>
+                     </View>
                   </View>
                 )}
-
-                <TouchableOpacity style={styles.retryBtn} onPress={resetState} disabled={loading}>
-                  <RotateCcw size={15} color="#94A3B8" />
-                  <Text style={styles.retryText}>Qayta tekshiruv</Text>
-                </TouchableOpacity>
               </View>
-            )}
-          </View>
+            </View>
+          )}
         </View>
       </SafeAreaView>
     </View>
@@ -371,89 +379,66 @@ export default function Attendance() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  safe: { flex: 1, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0 },
-
-  header: {
-    paddingHorizontal: 24, paddingVertical: 16,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+  container: { 
+    flex: 1, 
+    backgroundColor: '#F1F5F9',
+    paddingTop: Platform.OS === 'android' ? 32 : 10 
   },
-  headerTitle: { fontSize: 24, fontWeight: '900', color: '#1E293B', marginTop: 2 },
-  dateLabel: { fontSize: 10, color: '#94A3B8', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1.5 },
-  rangeBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  rangeText: { fontSize: 9, fontWeight: '900', marginLeft: 6 },
-
-  body: { flex: 1, paddingHorizontal: 20, paddingBottom: 10 },
-
-  viewport: {
-    width: '100%', aspectRatio: 3 / 4,
-    backgroundColor: '#0F172A', borderRadius: 40, overflow: 'hidden',
-    elevation: 16, shadowColor: '#1E293B', shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2, shadowRadius: 16,
-  },
-  hud: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  ovalGuide: {
-    width: width * 0.55, height: width * 0.75,
-    borderRadius: 999, borderWidth: 2, borderStyle: 'dashed',
-  },
-  instructionWrap: { position: 'absolute', bottom: 24, width: '100%', alignItems: 'center' },
-  instructionGlass: {
-    backgroundColor: 'rgba(15,23,42,0.85)', paddingHorizontal: 20,
-    paddingVertical: 12, borderRadius: 20, marginBottom: 10,
-  },
-  instructionRow: { flexDirection: 'row', alignItems: 'center' },
-  instructionText: { color: '#fff', fontSize: 13, fontWeight: '700', marginLeft: 10 },
-  progressBg: { width: 140, height: 5, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 3 },
-  progressFill: { height: '100%', borderRadius: 3 },
-
-  processingOverlay: {
-    ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  processingText: { color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 14 },
-  verifiedOverlay: {
-    ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(16,185,129,0.12)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  verifiedText: { color: '#10B981', fontSize: 15, fontWeight: '900', marginTop: 10 },
-
-  controls: {
-    marginTop: 20, backgroundColor: '#F8FAFC',
-    borderRadius: 32, padding: 20, borderWidth: 1, borderColor: '#F1F5F9',
-  },
-  securityRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
-  securityIcon: { backgroundColor: '#EFF6FF', borderRadius: 14, padding: 10, marginRight: 14 },
-  securityTitle: { fontSize: 15, fontWeight: '900', color: '#1E293B' },
-  securitySub: { fontSize: 10, color: '#94A3B8', fontWeight: '600', marginTop: 2 },
-
-  captureBtn: { borderRadius: 22, overflow: 'hidden', elevation: 6 },
-  captureBtnDisabled: { opacity: 0.75 },
-  captureBtnInner: { paddingVertical: 18, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  captureBtnText: { color: '#fff', fontSize: 14, fontWeight: '900', marginLeft: 12, letterSpacing: 0.5 },
-
-  primaryBtn: { borderRadius: 20, overflow: 'hidden', marginBottom: 10, elevation: 4 },
-  primaryBtnInner: { paddingVertical: 18, alignItems: 'center' },
-  primaryBtnText: { color: '#fff', fontSize: 14, fontWeight: '900' },
-
-  secondaryBtn: {
-    backgroundColor: '#F1F5F9', paddingVertical: 16, borderRadius: 20,
-    alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 10,
-  },
-  disabledBtn: { opacity: 0.55 },
-  secondaryBtnText: { color: '#475569', fontSize: 14, fontWeight: '800' },
-
-  warningBox: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF1F2',
-    padding: 12, borderRadius: 14, marginBottom: 12,
-  },
-  warningText: { color: '#BE123C', fontSize: 11, fontWeight: '700', marginLeft: 8, flex: 1 },
-
-  retryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
-  retryText: { color: '#94A3B8', fontSize: 12, fontWeight: '700', marginLeft: 8 },
-
-  row: { flexDirection: 'row', alignItems: 'center' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
-  permTitle: { fontSize: 20, fontWeight: '900', color: '#1E293B', marginTop: 20, marginBottom: 24 },
-  permBtn: { backgroundColor: '#2563EB', paddingHorizontal: 32, paddingVertical: 16, borderRadius: 20 },
-  permBtnText: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 30 },
+  header: { padding: 25, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerTitle: { fontSize: 26, fontWeight: '900', color: '#0F172A' },
+  locationBadge: { flexDirection: 'row', alignItems: 'center', marginTop: 5 },
+  locationText: { fontSize: 13, fontWeight: '700', marginLeft: 6 },
+  content: { flex: 1, paddingHorizontal: 25 },
+  viewfinderContainer: { width: '100%', aspectRatio: 3/4, borderRadius: 40, overflow: 'hidden', backgroundColor: '#000', elevation: 20 },
+  camera: { flex: 1 },
+  scannerOverlay: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
+  targetMask: { width: width * 0.62, height: width * 0.82, borderWidth: 3, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 130, borderStyle: 'dashed' },
+  maskSuccess: { borderColor: '#10B981', borderStyle: 'solid', borderWidth: 4 },
+  maskError: { borderColor: '#EF4444', borderStyle: 'solid' },
+  instructionContainer: { position: 'absolute', bottom: 30, width: '85%' },
+  instructionBox: { padding: 20, borderRadius: 25, alignItems: 'center' },
+  instructionText: { color: '#fff', fontSize: 14, fontWeight: '900', letterSpacing: 1, marginBottom: 12, textAlign: 'center' },
+  progressBarBg: { width: '100%', height: 4, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 2 },
+  progressBarFill: { height: '100%', backgroundColor: '#3B82F6', borderRadius: 2 },
+  previewContainer: { flex: 1, position: 'relative' },
+  verifiedTag: { position: 'absolute', top: 25, right: 25, backgroundColor: '#fff', flexDirection: 'row', padding: 12, borderRadius: 15, alignItems: 'center', elevation: 5 },
+  verifiedText: { color: '#10B981', fontSize: 10, fontWeight: '900', marginLeft: 8 },
+  actionSection: { marginTop: 30 },
+  submitBtn: { borderRadius: 25, overflow: 'hidden', elevation: 10 },
+  submitBtnGradient: { paddingVertical: 22, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  submitText: { color: '#fff', fontSize: 16, fontWeight: '900', marginRight: 12, letterSpacing: 1 },
+  retryBtn: { marginTop: 15, padding: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  retryText: { color: '#64748B', fontSize: 13, fontWeight: '700', marginLeft: 8 },
+  infoCard: { backgroundColor: '#fff', padding: 20, borderRadius: 30, elevation: 5 },
+  infoItem: { flexDirection: 'row', alignItems: 'center' },
+  infoLabel: { fontSize: 13, fontWeight: '700', marginLeft: 12, color: '#475569' },
+  infoSeparator: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 15 },
+  successCard: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  successTitle: { fontSize: 24, fontWeight: '900', color: '#0F172A', marginTop: 25 },
+  successDesc: { color: '#64748B', marginTop: 10, fontSize: 15 },
+  fullOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' },
+  primaryBtn: { backgroundColor: '#2563EB', paddingHorizontal: 40, paddingVertical: 18, borderRadius: 20, marginTop: 25 },
+  primaryBtnText: { color: '#fff', fontWeight: '900' },
+  title: { fontSize: 24, fontWeight: '900', color: '#0F172A', marginBottom: 10, textAlign: 'center' },
+  warningContainer: { width: '100%', aspectRatio: 3/4, justifyContent: 'center', alignItems: 'center' },
+  warningCard: { backgroundColor: '#FFFBEB', padding: 30, borderRadius: 30, alignItems: 'center', borderWidth: 1, borderColor: '#FEF3C7', width: '100%' },
+  warningTitle: { fontSize: 20, fontWeight: '900', color: '#92400E', marginTop: 15 },
+  warningDesc: { color: '#B45309', textAlign: 'center', marginTop: 10, lineHeight: 20 },
+  startScannerBtn: { width: '100%', aspectRatio: 3/4, backgroundColor: '#F8FAFC', borderRadius: 30, borderWidth: 2, borderColor: '#E2E8F0', borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', padding: 30 },
+  startScannerIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#EFF6FF', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
+  startScannerTitle: { fontSize: 20, fontWeight: '900', color: '#1E293B', marginBottom: 8 },
+  startScannerDesc: { fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 18 },
+  logoText: { fontSize: 20, fontWeight: '900', color: '#1E293B' },
+  headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  statusChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F1F5F9', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
+  statusLabel: { fontSize: 11, fontWeight: '800', color: '#64748B' },
+  errorContainer: { flex: 1, backgroundColor: '#FEF2F2', justifyContent: 'center', alignItems: 'center', padding: 25 },
+  errorTitle: { fontSize: 18, fontWeight: '900', color: '#991B1B', marginTop: 15 },
+  errorDesc: { fontSize: 13, color: '#B91C1C', textAlign: 'center', marginTop: 8, opacity: 0.8 },
+  retryInitBtn: { marginTop: 25, backgroundColor: '#EF4444', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 25, paddingVertical: 14, borderRadius: 15, elevation: 5 },
+  retryInitText: { color: '#fff', fontWeight: '900', marginLeft: 10, fontSize: 14 }
 });
+
+

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { 
   View, 
   Text, 
@@ -45,8 +46,12 @@ export default function Home() {
     if (!isConnected) return;
     setLoading(true);
     try {
-      const response = await api.get('/attendance/today');
-      setTodayAttendance(response.data.data);
+      const [attRes, logsRes] = await Promise.all([
+        api.get('/attendance/today'),
+        api.get('/attendance/today-log')
+      ]);
+      setTodayAttendance(attRes.data.data);
+      setTodayLogs(logsRes.data.data || []);
     } catch (e) {
       console.error('Failed to fetch today status', e);
     } finally {
@@ -54,9 +59,11 @@ export default function Home() {
     }
   };
 
-  useEffect(() => {
-    fetchTodayStatus();
-  }, [isConnected, isSyncing]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchTodayStatus();
+    }, [isConnected, isSyncing])
+  );
 
   const todayText = new Date().toLocaleDateString('uz-UZ', {
     weekday: 'long',
@@ -155,19 +162,26 @@ export default function Home() {
             <TouchableOpacity 
               activeOpacity={0.8}
               onPress={() => router.push('/(tabs)/attendance')}
-              disabled={!!todayAttendance?.check_out}
-              style={[styles.actionButton, todayAttendance?.check_out && styles.buttonDisabled]}
+              disabled={!!todayAttendance?.check_out || (!!todayAttendance?.check_in && !hasTask)}
+              style={[
+                styles.actionButton, 
+                (!!todayAttendance?.check_out || (!!todayAttendance?.check_in && !hasTask)) && styles.buttonDisabled
+              ]}
             >
               <LinearGradient
-                colors={todayAttendance?.check_out ? ['#F1F5F9', '#F1F5F9'] : ['#2563EB', '#1E40AF']}
+                colors={(!!todayAttendance?.check_out || (!!todayAttendance?.check_in && !hasTask)) ? ['#F1F5F9', '#F1F5F9'] : ['#2563EB', '#1E40AF']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.buttonGradient}
               >
-                <Text style={[styles.buttonText, todayAttendance?.check_out && styles.buttonTextDisabled]}>
-                  {todayAttendance ? (todayAttendance.check_out ? 'BUGUN YAKUNLANDI' : "CHIQISHNI QAYD ETISH") : "DAVOMATNI BOSHLASH"}
+                <Text style={[styles.buttonText, (!!todayAttendance?.check_out || (!!todayAttendance?.check_in && !hasTask)) && styles.buttonTextDisabled]}>
+                  {todayAttendance 
+                    ? (todayAttendance.check_out 
+                        ? 'BUGUN YAKUNLANDI' 
+                        : (hasTask ? "CHIQISHNI QAYD ETISH" : "HISOBOT KUTILMOQDA")) 
+                    : "DAVOMATNI BOSHLASH"}
                 </Text>
-                {!todayAttendance?.check_out && <ChevronRight size={18} color="#fff" style={{ marginLeft: 8 }} />}
+                {(!todayAttendance?.check_out && !(!hasTask && !!todayAttendance?.check_in)) && <ChevronRight size={18} color="#fff" style={{ marginLeft: 8 }} />}
               </LinearGradient>
             </TouchableOpacity>
           </View>
