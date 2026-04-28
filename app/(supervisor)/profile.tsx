@@ -105,10 +105,10 @@ export default function Profile() {
             </View>
 
             <View style={styles.infoRow}>
-              <View style={styles.infoIconBg}><Users size={18} color="#7C3AED" /></View>
+              <View style={styles.infoIconBg}><Phone size={18} color="#7C3AED" /></View>
               <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>GURUH</Text>
-                <Text style={styles.infoValue}>{user?.group?.name || 'Kiritilmagan'}</Text>
+                <Text style={styles.infoLabel}>TELEFON</Text>
+                <Text style={styles.infoValue}>{user?.phone || 'Kiritilmagan'}</Text>
               </View>
             </View>
 

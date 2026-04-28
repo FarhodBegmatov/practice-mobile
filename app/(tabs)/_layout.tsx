@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, CalendarCheck, User, ClipboardList } from 'lucide-react-native';
+import { Home, CalendarCheck, User, ClipboardList, Bell } from 'lucide-react-native';
 import { StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,8 +38,15 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="tasks"
         options={{
-          title: 'Topshiriqlar',
+          title: 'Vazifalar',
           tabBarIcon: ({ color }) => <ClipboardList size={26} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: 'Xabarlar',
+          tabBarIcon: ({ color }) => <Bell size={26} color={color} />,
         }}
       />
       <Tabs.Screen

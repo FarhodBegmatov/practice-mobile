@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Platform, StatusBar, ScrollView, RefreshControl, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, Platform, StatusBar, ScrollView, RefreshControl, ActivityIndicator, Dimensions, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Users, Building2, GraduationCap, TrendingUp, Presentation } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import api from '../../src/api/axios';
 import { useAuthStore } from '../../src/store/useAuthStore';
 
@@ -9,6 +10,7 @@ const { width } = Dimensions.get('window');
 
 export default function AdminDashboard() {
   const { user } = useAuthStore();
+  const router = useRouter();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,9 +56,20 @@ export default function AdminDashboard() {
       <LinearGradient colors={['#5B21B6', '#7C3AED']} style={styles.header}>
         <SafeAreaView>
           <View style={styles.headerContent}>
-            <Text style={styles.welcomeSubtitle}>Tashkilot Admini</Text>
-            <Text style={styles.welcomeTitle}>Salom, {user?.name?.split(' ')[0]}!</Text>
-            <Text style={styles.orgName}>{user?.organization?.name}</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View>
+                <Text style={styles.welcomeSubtitle}>Tashkilot Admini</Text>
+                <Text style={styles.welcomeTitle}>Salom, {user?.name?.split(' ')[0]}!</Text>
+                <Text style={styles.orgName}>{user?.organization?.name}</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.profileIcon}
+                onPress={() => router.push('/profile-edit')}
+                activeOpacity={0.7}
+              >
+                <Users size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
           </View>
         </SafeAreaView>
       </LinearGradient>
@@ -95,7 +108,7 @@ export default function AdminDashboard() {
               color="#8B5CF6" gradient={['#F5F3FF', '#EDE9FE']} 
             />
             <StatBlock 
-              icon={user} title="O'qituvchilar" 
+              icon={Users} title="O'qituvchilar" 
               value={stats?.totals?.supervisors || 0} 
               color="#EF4444" gradient={['#FEF2F2', '#FEE2E2']} 
             />
@@ -125,6 +138,7 @@ const styles = StyleSheet.create({
   welcomeSubtitle: { color: '#DDD6FE', fontSize: 12, fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' },
   welcomeTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: 'bold', marginTop: 4 },
   orgName: { color: '#A78BFA', fontSize: 14, fontWeight: '600', marginTop: 8 },
+  profileIcon: { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 20, padding: 10 },
   
   content: { flex: 1, paddingHorizontal: 20 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: '#1E293B', marginTop: 24, marginBottom: 16, paddingHorizontal: 4 },

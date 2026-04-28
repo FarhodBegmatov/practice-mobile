@@ -85,6 +85,14 @@ export default function Profile() {
                 <ShieldCheck size={12} color="#10B981" />
                 <Text style={styles.roleText}>{user?.role === 'student' ? 'TALABA' : user?.role?.toUpperCase()}</Text>
               </View>
+
+              <TouchableOpacity 
+                style={styles.editBtn} 
+                onPress={() => router.push('/profile-edit')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.editBtnText}>PROFILNI TAHRIRLASH</Text>
+              </TouchableOpacity>
             </View>
           </SafeAreaView>
         </LinearGradient>
@@ -136,7 +144,7 @@ export default function Profile() {
               icon={Bell} 
               label="Bildirishnomalar" 
               color="#F59E0B" 
-              onPress={() => {}} 
+              onPress={() => router.push('/(tabs)/notifications')} 
             />
             <ActionItem 
               icon={Settings} 
@@ -228,6 +236,16 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.05)'
   },
   roleText: { color: '#10B981', fontSize: 10, fontWeight: '900', marginLeft: 6, letterSpacing: 1 },
+  editBtn: { 
+    marginTop: 15, 
+    paddingHorizontal: 16, 
+    paddingVertical: 8, 
+    borderRadius: 12, 
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)'
+  },
+  editBtnText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
 
   content: { paddingHorizontal: 24, marginTop: -30 },
   card: { 

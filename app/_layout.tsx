@@ -24,12 +24,15 @@ export default function RootLayout() {
       if (!token && !inAuthGroup) {
         router.replace('/(auth)/sign-in');
       } else if (token) {
-        if (user?.role === 'admin') {
-          if (segments[0] !== '(admin)') router.replace('/(admin)');
-        } else if (user?.role === 'supervisor') {
-          if (segments[0] !== '(supervisor)') router.replace('/(supervisor)');
-        } else {
-          if (segments[0] !== '(tabs)') router.replace('/(tabs)');
+        const isGlobalScreen = ['profile-edit', 'notifications'].includes(segments[0]);
+        if (!isGlobalScreen) {
+          if (user?.role === 'admin') {
+            if (segments[0] !== '(admin)') router.replace('/(admin)');
+          } else if (user?.role === 'supervisor') {
+            if (segments[0] !== '(supervisor)') router.replace('/(supervisor)');
+          } else {
+            if (segments[0] !== '(tabs)') router.replace('/(tabs)');
+          }
         }
       }
     }, 0);

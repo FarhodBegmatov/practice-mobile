@@ -109,7 +109,11 @@ export default function Home() {
                 <Calendar size={12} color="#DBEAFE" />
                 <Text style={styles.dateText}>{todayText}</Text>
               </View>
-              <TouchableOpacity style={styles.profileIcon}>
+              <TouchableOpacity 
+                style={styles.profileIcon}
+                onPress={() => router.push('/profile-edit')}
+                activeOpacity={0.7}
+              >
                 <UserIcon size={18} color="#fff" />
               </TouchableOpacity>
             </View>

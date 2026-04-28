@@ -42,6 +42,14 @@ export default function SupervisorTabsLayout() {
           tabBarIcon: ({ color }) => <User size={26} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="face-setup"
+        options={{
+          href: null,
+          title: 'Yuzni Ro\'yxatdan O\'tkazish',
+          tabBarStyle: { display: 'none' },
+        }}
+      />
     </Tabs>
   );
 }

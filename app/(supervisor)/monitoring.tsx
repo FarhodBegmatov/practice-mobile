@@ -5,7 +5,10 @@ import {
   RefreshControl
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowLeft, Download, CheckCircle2, XCircle, Search, User, Filter } from 'lucide-react-native';
+import { 
+  ArrowLeft, Download, CheckCircle2, XCircle, 
+  Search, User, Filter, Focus 
+} from 'lucide-react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api, { API_URL } from '../../src/api/axios';
 import { useAuthStore } from '../../src/store/useAuthStore';
@@ -98,6 +101,17 @@ export default function SupervisorMonitoring() {
           <Text style={styles.studentName}>{item.name}</Text>
           <Text style={styles.studentId}>ID: {item.id}</Text>
         </View>
+        
+        <TouchableOpacity 
+          style={styles.registerFaceBtn}
+          onPress={() => router.push({
+            pathname: '/(supervisor)/face-setup',
+            params: { userId: item.id, userName: item.name }
+          })}
+        >
+          <Focus size={18} color="#2563EB" />
+          <Text style={styles.registerFaceTxt}>Yuzni sozlash</Text>
+        </TouchableOpacity>
         
         <View style={[styles.statusBadge, { backgroundColor: item.status === 'present' ? '#ECFDF5' : '#FEF2F2' }]}>
           {item.status === 'present' ? (
@@ -266,5 +280,22 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: 'bold', color: '#334155', marginTop: 16 },
   emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 8, lineHeight: 20 },
   returnBtn: { marginTop: 24, backgroundColor: '#10B981', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 16 },
-  returnBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' }
+  returnBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  registerFaceBtn: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    backgroundColor: '#EFF6FF', 
+    paddingHorizontal: 10, 
+    paddingVertical: 6, 
+    borderRadius: 10, 
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#DBEAFE'
+  },
+  registerFaceTxt: { 
+    fontSize: 10, 
+    fontWeight: '800', 
+    color: '#2563EB', 
+    marginLeft: 4 
+  }
 });
