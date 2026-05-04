@@ -214,12 +214,29 @@ export default function AttendanceScreen() {
     }
   }, [isFocused]);
 
-  if (!permission?.granted) {
+  if (!permission) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" color="#2563EB" />
+      </View>
+    );
+  }
+
+  if (!permission.granted) {
     return (
       <View style={styles.centered}>
         <ShieldCheck size={60} color="#2563EB" />
         <Text style={styles.title}>Kamera ruxsati zarur</Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={requestPermission}>
+        <Text style={styles.errorDesc}>Iltimos, davomatdan o'tish uchun kameraga ruxsat bering</Text>
+        <TouchableOpacity 
+          style={styles.primaryBtn} 
+          onPress={async () => {
+            const res = await requestPermission();
+            if (!res.granted && !res.canAskAgain) {
+              Alert.alert('Ruxsat berilmadi', 'Sozlamalar orqali kameraga ruxsat bering.');
+            }
+          }}
+        >
           <Text style={styles.primaryBtnText}>Ruxsat berish</Text>
         </TouchableOpacity>
       </View>

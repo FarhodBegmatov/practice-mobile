@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, ClipboardCheck, User } from 'lucide-react-native';
+import { Home, ClipboardCheck, User, UserPlus } from 'lucide-react-native';
 import { StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,6 +26,13 @@ export default function SupervisorTabsLayout() {
         options={{
           title: 'Asosiy',
           tabBarIcon: ({ color }) => <Home size={26} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="student-add"
+        options={{
+          title: 'Talaba qo\'shish',
+          tabBarIcon: ({ color }) => <UserPlus size={26} color={color} />,
         }}
       />
       <Tabs.Screen

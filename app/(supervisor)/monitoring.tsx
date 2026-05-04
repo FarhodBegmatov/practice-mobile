@@ -7,7 +7,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { 
   ArrowLeft, Download, CheckCircle2, XCircle, 
-  Search, User, Filter, Focus 
+  Search, User, Filter, Focus, Plus 
 } from 'lucide-react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api, { API_URL } from '../../src/api/axios';
@@ -99,19 +99,13 @@ export default function SupervisorMonitoring() {
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.studentName}>{item.name}</Text>
-          <Text style={styles.studentId}>ID: {item.id}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Text style={styles.studentId}>ID: {item.id}</Text>
+            <Text style={styles.studentPhone}>{item.phone || '--'}</Text>
+          </View>
         </View>
         
-        <TouchableOpacity 
-          style={styles.registerFaceBtn}
-          onPress={() => router.push({
-            pathname: '/(supervisor)/face-setup',
-            params: { userId: item.id, userName: item.name }
-          })}
-        >
-          <Focus size={18} color="#2563EB" />
-          <Text style={styles.registerFaceTxt}>Yuzni sozlash</Text>
-        </TouchableOpacity>
+
         
         <View style={[styles.statusBadge, { backgroundColor: item.status === 'present' ? '#ECFDF5' : '#FEF2F2' }]}>
           {item.status === 'present' ? (
@@ -127,14 +121,20 @@ export default function SupervisorMonitoring() {
       
       {item.status === 'present' && (
         <View style={styles.timeRow}>
-          <View style={styles.timeBlock}>
-            <Text style={styles.timeLabel}>Keldi:</Text>
-            <Text style={styles.timeValue}>{item.check_in_time || '--:--'}</Text>
-          </View>
-          <View style={styles.timeBlock}>
-            <Text style={styles.timeLabel}>Ketdi:</Text>
-            <Text style={styles.timeValue}>{item.check_out_time || 'Jarayonda'}</Text>
-          </View>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeLabel}>Keldi:</Text>
+          <Text style={styles.timeValue}>{item.check_in || '--:--'}</Text>
+        </View>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeLabel}>Ketdi:</Text>
+          <Text style={styles.timeValue}>{item.check_out || '...'}</Text>
+        </View>
+        <View style={styles.timeBlock}>
+          <Text style={styles.timeLabel}>Hisobot:</Text>
+          <Text style={[styles.timeValue, { color: item.task_status === 'completed' ? '#10B981' : '#F59E0B' }]}>
+            {item.task_status === 'completed' ? 'Topshirilgan' : 'Kutilmoqda'}
+          </Text>
+        </View>
         </View>
       )}
     </View>
@@ -267,6 +267,7 @@ const styles = StyleSheet.create({
   avatarBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
   studentName: { fontSize: 15, fontWeight: 'bold', color: '#1E293B' },
   studentId: { fontSize: 12, color: '#94A3B8', marginTop: 2, fontWeight: '600' },
+  studentPhone: { fontSize: 12, color: '#64748B', marginTop: 2, fontWeight: '700' },
   
   statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   statusText: { fontSize: 11, fontWeight: '800' },
@@ -297,5 +298,21 @@ const styles = StyleSheet.create({
     fontWeight: '800', 
     color: '#2563EB', 
     marginLeft: 4 
+  },
+  addStudentBtn: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    backgroundColor: '#EFF6FF', 
+    paddingHorizontal: 12, 
+    paddingVertical: 8, 
+    borderRadius: 12, 
+    borderWidth: 1, 
+    borderColor: '#DBEAFE' 
+  },
+  addStudentText: { 
+    color: '#2563EB', 
+    fontSize: 12, 
+    fontWeight: '800', 
+    marginLeft: 6 
   }
 });
