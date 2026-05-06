@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Platform, StatusBar, RefreshControl, ActivityIndicator, TextInput, Image, Modal, Alert, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Users, ChevronRight, Search, X, ArrowLeft, Phone, Plus, Edit2, Trash2 } from 'lucide-react-native';
+import { Users, ChevronRight, Search, X, ArrowLeft, Phone, Plus, Edit2, Trash2, Check, Shield } from 'lucide-react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/axios';
 
@@ -16,7 +16,14 @@ export default function AdminSupervisors() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'supervisor' });
+  const [showRolePicker, setShowRolePicker] = useState(false);
+
+  const ROLES = [
+    { id: 'supervisor', name: 'Amaliyot rahbari (Supervisor)' },
+    { id: 'admin', name: 'Mas\'ul shaxs (Admin)' },
+    { id: 'auditor', name: 'Auditor' }
+  ];
 
   const fetchSupervisors = useCallback(async () => {
     try {
@@ -54,7 +61,7 @@ export default function AdminSupervisors() {
         name: form.name, 
         email: form.email, 
         phone: form.phone, 
-        role: 'supervisor', 
+        role: form.role || 'supervisor', 
         department_id: departmentId,
         ...(form.password ? { password: form.password } : {})
       };
@@ -110,6 +117,7 @@ export default function AdminSupervisors() {
       name: user.name || '',
       email: user.email || '',
       phone: user.phone || '',
+      role: user.role || 'supervisor',
       password: '' // empty password so they don't overwrite it unless typed
     });
     setShowModal(true);
@@ -117,14 +125,14 @@ export default function AdminSupervisors() {
 
   const openCreateModal = () => {
     setEditingId(null);
-    setForm({ name: '', email: '', phone: '', password: '' });
+    setForm({ name: '', email: '', phone: '', password: '', role: 'supervisor' });
     setShowModal(true);
   };
 
   const closeModal = () => {
     setShowModal(false);
     setEditingId(null);
-    setForm({ name: '', email: '', phone: '', password: '' });
+    setForm({ name: '', email: '', phone: '', password: '', role: 'supervisor' });
   };
 
   const filteredSupervisors = supervisors.filter((s: any) => 
@@ -163,7 +171,9 @@ export default function AdminSupervisors() {
             <Text style={styles.statText}>{item.phone || 'Telefon kiritilmagan'}</Text>
           </View>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Supervisor</Text>
+            <Text style={styles.badgeText}>
+              {item.role === 'admin' ? 'Mas\'ul shaxs' : item.role === 'auditor' ? 'Auditor' : 'Amaliyot rahbari'}
+            </Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -254,6 +264,16 @@ export default function AdminSupervisors() {
               <TextInput style={styles.modalInput} placeholder="email@example.com" value={form.email} onChangeText={v => setForm(f => ({ ...f, email: v }))} placeholderTextColor="#94A3B8" keyboardType="email-address" autoCapitalize="none" />
               <Text style={styles.modalLabel}>Telefon</Text>
               <TextInput style={styles.modalInput} placeholder="+998901234567" value={form.phone} onChangeText={v => setForm(f => ({ ...f, phone: v }))} placeholderTextColor="#94A3B8" keyboardType="phone-pad" />
+              
+              <Text style={styles.modalLabel}>Roli</Text>
+              <TouchableOpacity style={styles.pickerBtn} onPress={() => setShowRolePicker(true)} activeOpacity={0.8}>
+                <Shield size={18} color="#EF4444" />
+                <Text style={styles.pickerText}>
+                  {ROLES.find(r => r.id === form.role)?.name || 'Rolni tanlang...'}
+                </Text>
+                <ChevronRight size={18} color="#CBD5E1" />
+              </TouchableOpacity>
+
               <Text style={styles.modalLabel}>{editingId ? 'Parol (O\'zgartirish uchun kiriting)' : 'Parol (kamida 8 belgi)'}</Text>
               <TextInput style={styles.modalInput} placeholder="••••••••" value={form.password} onChangeText={v => setForm(f => ({ ...f, password: v }))} placeholderTextColor="#94A3B8" secureTextEntry />
               <TouchableOpacity style={[styles.saveBtn, saving && { opacity: 0.6 }]} onPress={saveSupervisor} disabled={saving} activeOpacity={0.8}>
@@ -265,6 +285,31 @@ export default function AdminSupervisors() {
                 <Text style={styles.cancelText}>Bekor qilish</Text>
               </TouchableOpacity>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+      {/* Role Picker Modal */}
+      <Modal visible={showRolePicker} transparent animationType="slide" onRequestClose={() => setShowRolePicker(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Rolni tanlang</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {ROLES.map((r: any) => (
+                <TouchableOpacity
+                  key={r.id}
+                  style={styles.pickerItem}
+                  onPress={() => { setForm(f => ({ ...f, role: r.id })); setShowRolePicker(false); }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.pickerItemText}>{r.name}</Text>
+                  {form.role === r.id && <Check size={18} color="#EF4444" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity onPress={() => setShowRolePicker(false)} style={styles.cancelBtn}>
+              <Text style={styles.cancelText}>Yopish</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -339,6 +384,10 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 22, fontWeight: '900', color: '#1E293B', marginBottom: 24 },
   modalLabel: { fontSize: 13, fontWeight: '700', color: '#64748B', marginBottom: 8 },
   modalInput: { backgroundColor: '#F8FAFC', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, color: '#1E293B', fontWeight: '600', borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 20 },
+  pickerBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 20 },
+  pickerText: { flex: 1, marginLeft: 10, fontSize: 16, color: '#1E293B', fontWeight: '600' },
+  pickerItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  pickerItemText: { fontSize: 15, color: '#1E293B', fontWeight: '600' },
   saveBtn: { borderRadius: 18, overflow: 'hidden', marginBottom: 12 },
   saveBtnGradient: { paddingVertical: 16, alignItems: 'center' },
   saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
