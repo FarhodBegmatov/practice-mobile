@@ -1,21 +1,30 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Platform, StatusBar, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, Platform, StatusBar, RefreshControl, ActivityIndicator, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Users, ChevronRight, CalendarDays, Search } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
+import { Users, ChevronRight, CalendarDays, Search, X, ArrowLeft } from 'lucide-react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/axios';
 
 export default function AdminGroups() {
+  const router = useRouter();
+  const { supervisorId, supervisorName } = useLocalSearchParams<{ supervisorId: string; supervisorName: string }>();
+  
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchGroups = useCallback(async () => {
     try {
-      const response = await api.get('/admin/groups');
+      const url = supervisorId 
+        ? `/admin/groups?supervisor_id=${supervisorId}`
+        : '/admin/groups';
+      const response = await api.get(url);
       if (response.data?.status) {
-        setGroups(response.data.data);
+        // Backend wraps data in a Collection which adds another 'data' key
+        const rawData = response.data.data;
+        const groupsList = Array.isArray(rawData) ? rawData : (rawData.data || []);
+        setGroups(groupsList);
       }
     } catch (e) {
       console.error('Failed to fetch groups', e);
@@ -23,7 +32,7 @@ export default function AdminGroups() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [supervisorId]);
 
   useEffect(() => {
     fetchGroups();
@@ -33,6 +42,12 @@ export default function AdminGroups() {
     setRefreshing(true);
     fetchGroups();
   };
+  
+  const filteredGroups = groups.filter((group: any) => 
+    group.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    group.department?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    group.supervisor?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const renderGroupCard = ({ item }: { item: any }) => (
     <TouchableOpacity 
@@ -68,26 +83,53 @@ export default function AdminGroups() {
       <StatusBar barStyle="light-content" />
       <LinearGradient colors={['#5B21B6', '#7C3AED']} style={styles.header}>
         <SafeAreaView>
+          <View style={styles.headerTop}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+              <ArrowLeft size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle} numberOfLines={1}>{supervisorName || 'Barcha Guruhlar'}</Text>
+            <View style={{ width: 40 }} />
+          </View>
           <View style={styles.headerContent}>
-            <Text style={styles.headerTitle}>Barcha Guruhlar</Text>
-            <Text style={styles.headerSubtitle}>Tashkilotdagi umumiy guruhlar ro'yxati</Text>
+            <Text style={styles.headerSubtitle}>
+              {supervisorName ? `${supervisorName} mas'ul bo'lgan guruhlar` : 'Tashkilotdagi umumiy guruhlar ro\'yxati'}
+            </Text>
           </View>
         </SafeAreaView>
       </LinearGradient>
 
       <View style={styles.content}>
+        <View style={styles.searchContainer}>
+          <View style={styles.searchBox}>
+            <Search size={20} color="#94A3B8" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Guruhni qidirish..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholderTextColor="#94A3B8"
+              autoCorrect={false}
+            />
+            {searchQuery !== '' && (
+              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <X size={20} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
         {loading ? (
           <View style={styles.centered}>
             <ActivityIndicator size="large" color="#7C3AED" />
           </View>
-        ) : groups.length === 0 ? (
+        ) : filteredGroups.length === 0 ? (
           <View style={styles.centered}>
             <Search size={48} color="#CBD5E1" />
-            <Text style={styles.emptyText}>Guruhlar topilmadi</Text>
+            <Text style={styles.emptyText}>{searchQuery ? 'Qidiruv bo\'yicha guruh topilmadi' : 'Guruhlar topilmadi'}</Text>
           </View>
         ) : (
           <FlatList
-            data={groups}
+            data={filteredGroups}
             keyExtractor={(item: any) => item.id.toString()}
             renderItem={renderGroupCard}
             contentContainerStyle={styles.listContent}
@@ -109,12 +151,37 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 36,
   },
   headerContent: { paddingHorizontal: 24, paddingVertical: 10 },
-  headerTitle: { color: '#FFFFFF', fontSize: 24, fontWeight: 'bold' },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: 'bold' },
   headerSubtitle: { color: '#DDD6FE', fontSize: 13, fontWeight: '600', marginTop: 4 },
   
-  content: { flex: 1, paddingHorizontal: 20, marginTop: -20 },
+  content: { flex: 1, paddingHorizontal: 20, marginTop: -30 },
   
-  listContent: { paddingBottom: 100 },
+  searchContainer: { marginBottom: 20 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    height: 56,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 15,
+    color: '#1E293B',
+    fontWeight: '600',
+    paddingVertical: 0,
+  },
+  
+  listContent: { paddingBottom: 100, paddingTop: 5 },
   groupCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 24,

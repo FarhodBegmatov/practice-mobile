@@ -38,7 +38,43 @@ export default function AdminTabsLayout() {
       <Tabs.Screen
         name="monitoring"
         options={{
-          href: null, // Hidden tab for monitoring
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="faculties"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="departments"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="students"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="supervisors"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="org-monitoring"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="faculty-monitoring"
+        options={{
+          href: null,
         }}
       />
       <Tabs.Screen

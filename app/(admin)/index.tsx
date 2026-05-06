@@ -38,8 +38,8 @@ export default function AdminDashboard() {
     fetchStats();
   };
 
-  const StatBlock = ({ icon: Icon, title, value, color, gradient }: any) => (
-    <View style={styles.statWrapper}>
+  const StatBlock = ({ icon: Icon, title, value, color, gradient, onPress }: any) => (
+    <TouchableOpacity style={styles.statWrapper} activeOpacity={0.8} onPress={onPress}>
       <LinearGradient colors={gradient} style={styles.statCard}>
         <View style={styles.statIconBox}>
           <Icon size={24} color={color} />
@@ -47,7 +47,7 @@ export default function AdminDashboard() {
         <Text style={styles.statValue}>{value}</Text>
         <Text style={styles.statTitle}>{title}</Text>
       </LinearGradient>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -91,31 +91,37 @@ export default function AdminDashboard() {
               icon={Building2} title="Fakultetlar" 
               value={stats?.totals?.faculties || 0} 
               color="#3B82F6" gradient={['#EFF6FF', '#DBEAFE']} 
+              onPress={() => router.push('/(admin)/faculties')}
             />
             <StatBlock 
               icon={Presentation} title="Kafedralar" 
               value={stats?.totals?.departments || 0} 
               color="#F59E0B" gradient={['#FFFBEB', '#FEF3C7']} 
+              onPress={() => router.push('/(admin)/departments')}
             />
             <StatBlock 
               icon={Users} title="Guruhlar" 
               value={stats?.totals?.groups || 0} 
               color="#10B981" gradient={['#ECFDF5', '#D1FAE5']} 
+              onPress={() => router.push('/(admin)/groups')}
             />
             <StatBlock 
               icon={GraduationCap} title="Talabalar" 
               value={stats?.totals?.students || 0} 
               color="#8B5CF6" gradient={['#F5F3FF', '#EDE9FE']} 
+              onPress={() => router.push('/(admin)/students')}
             />
             <StatBlock 
               icon={Users} title="O'qituvchilar" 
               value={stats?.totals?.supervisors || 0} 
               color="#EF4444" gradient={['#FEF2F2', '#FEE2E2']} 
+              onPress={() => router.push('/(admin)/supervisors')}
             />
             <StatBlock 
               icon={TrendingUp} title="Davomat (%)" 
               value={stats?.attendance?.today_percentage || 0} 
               color="#06B6D4" gradient={['#ECFEFF', '#CFFAFE']} 
+              onPress={() => router.push('/(admin)/org-monitoring')}
             />
           </View>
         )}
