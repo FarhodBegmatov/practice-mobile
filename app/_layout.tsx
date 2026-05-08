@@ -28,6 +28,8 @@ export default function RootLayout() {
         if (!isGlobalScreen) {
           if (user?.role === 'admin') {
             if (segments[0] !== '(admin)') router.replace('/(admin)');
+          } else if (user?.role === 'auditor') {
+            if (segments[0] !== '(auditor)') router.replace('/(auditor)');
           } else if (user?.role === 'supervisor') {
             if (segments[0] !== '(supervisor)') router.replace('/(supervisor)');
           } else {

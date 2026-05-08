@@ -12,12 +12,20 @@ import { useAuthStore } from '../../src/store/useAuthStore';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
+interface StudentAttendance {
+  id: number;
+  name: string;
+  status: 'present' | 'absent';
+  check_in_time?: string;
+  check_out_time?: string;
+}
+
 export default function AdminMonitoring() {
   const router = useRouter();
   const { groupId, groupName } = useLocalSearchParams<{ groupId: string; groupName: string }>();
   const { token } = useAuthStore();
 
-  const [students, setStudents] = useState<any[]>([]);
+  const [students, setStudents] = useState<StudentAttendance[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -29,12 +37,12 @@ export default function AdminMonitoring() {
       return;
     }
     try {
-      const response = await api.get(`/admin/attendance/daily/${groupId}`);
+      const response = await api.get(`/attendance/daily/${groupId}`);
       if (response.data?.status) {
         const dailyRecords = response.data.data.daily_records || [];
         setStudents(dailyRecords);
         
-        const presentCount = dailyRecords.filter((s: any) => s.status === 'present').length;
+        const presentCount = dailyRecords.filter((s: StudentAttendance) => s.status === 'present').length;
         const totalCount = dailyRecords.length;
         setStats({ total: totalCount, present: presentCount, absent: totalCount - presentCount });
       }
@@ -86,7 +94,7 @@ export default function AdminMonitoring() {
     }
   };
 
-  const renderStudentRow = ({ item }: { item: any }) => (
+  const renderStudentRow = ({ item }: { item: StudentAttendance }) => (
     <View style={styles.studentCard}>
       <View style={styles.studentInfoRow}>
         <View style={styles.avatarBox}>
@@ -204,7 +212,7 @@ export default function AdminMonitoring() {
       ) : (
         <FlatList
           data={students}
-          keyExtractor={(item) => item.id ? item.id.toString() : Math.random().toString()}
+          keyExtractor={(item: StudentAttendance) => item.id ? item.id.toString() : Math.random().toString()}
           renderItem={renderStudentRow}
           contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchAttendance(); }} tintColor="#7C3AED" />}

@@ -8,10 +8,23 @@ import { useAuthStore } from '../../src/store/useAuthStore';
 
 const { width } = Dimensions.get('window');
 
+interface DashboardStats {
+  totals: {
+    faculties: number;
+    departments: number;
+    groups: number;
+    students: number;
+    supervisors: number;
+  };
+  attendance: {
+    today_percentage: number;
+  };
+}
+
 export default function AdminDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -38,7 +51,16 @@ export default function AdminDashboard() {
     fetchStats();
   };
 
-  const StatBlock = ({ icon: Icon, title, value, color, gradient, onPress }: any) => (
+  interface StatBlockProps {
+    icon: any;
+    title: string;
+    value: number | string;
+    color: string;
+    gradient: [string, string];
+    onPress: () => void;
+  }
+
+  const StatBlock = ({ icon: Icon, title, value, color, gradient, onPress }: StatBlockProps) => (
     <TouchableOpacity style={styles.statWrapper} activeOpacity={0.8} onPress={onPress}>
       <LinearGradient colors={gradient} style={styles.statCard}>
         <View style={styles.statIconBox}>

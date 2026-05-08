@@ -5,11 +5,23 @@ import { Users, ChevronRight, CalendarDays, Search, X, ArrowLeft } from 'lucide-
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/axios';
 
+interface Group {
+  id: string | number;
+  name: string;
+  department?: {
+    name: string;
+  };
+  supervisor?: {
+    name: string;
+  };
+  total_days?: number;
+}
+
 export default function AdminGroups() {
   const router = useRouter();
   const { supervisorId, supervisorName } = useLocalSearchParams<{ supervisorId: string; supervisorName: string }>();
   
-  const [groups, setGroups] = useState([]);
+  const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,13 +55,13 @@ export default function AdminGroups() {
     fetchGroups();
   };
   
-  const filteredGroups = groups.filter((group: any) => 
+  const filteredGroups = groups.filter((group: Group) => 
     group.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     group.department?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     group.supervisor?.name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const renderGroupCard = ({ item }: { item: any }) => (
+  const renderGroupCard = ({ item }: { item: Group }) => (
     <TouchableOpacity 
       style={styles.groupCard}
       activeOpacity={0.8}
@@ -130,7 +142,7 @@ export default function AdminGroups() {
         ) : (
           <FlatList
             data={filteredGroups}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: Group) => item.id.toString()}
             renderItem={renderGroupCard}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}

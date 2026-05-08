@@ -5,8 +5,14 @@ import { Building2, ChevronRight, Search, X, ArrowLeft, Plus, Edit2, Trash2 } fr
 import { useRouter } from 'expo-router';
 import api from '../../src/api/axios';
 
+interface Faculty {
+  id: string | number;
+  name: string;
+  departments?: any[];
+}
+
 export default function AdminFaculties() {
-  const [faculties, setFaculties] = useState<any[]>([]);
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -66,7 +72,7 @@ export default function AdminFaculties() {
     }
   };
 
-  const deleteFaculty = async (id: string, name: string) => {
+  const deleteFaculty = async (id: string | number, name: string) => {
     Alert.alert(
       'Fakultetni o\'chirish',
       `Rosdan ham "${name}" fakultetini o'chirmoqchimisiz?`,
@@ -90,8 +96,8 @@ export default function AdminFaculties() {
     );
   };
 
-  const openEditModal = (faculty: any) => {
-    setEditingId(faculty.id);
+  const openEditModal = (faculty: Faculty) => {
+    setEditingId(faculty.id.toString());
     setNewName(faculty.name);
     setShowModal(true);
   };
@@ -108,11 +114,11 @@ export default function AdminFaculties() {
     setNewName('');
   };
 
-  const filteredFaculties = faculties.filter((f: any) => 
+  const filteredFaculties = faculties.filter((f: Faculty) => 
     f.name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const renderFacultyCard = ({ item }: { item: any }) => (
+  const renderFacultyCard = ({ item }: { item: Faculty }) => (
     <View style={styles.cardWrapper}>
       <TouchableOpacity 
         style={styles.card}
@@ -196,7 +202,7 @@ export default function AdminFaculties() {
         ) : (
           <FlatList
             data={filteredFaculties}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: Faculty) => item.id.toString()}
             renderItem={renderFacultyCard}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}

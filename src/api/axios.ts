@@ -2,7 +2,14 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
 import Constants from 'expo-constants';
-export const API_URL = 'http://172.16.2.165:8000/api/v1';
+
+const debuggerHost = Constants.expoConfig?.hostUri;
+let localIp = '172.16.2.165';
+if (debuggerHost) {
+  localIp = debuggerHost.split(':')[0];
+}
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${localIp}:8000/api/v1`;
 const getBaseURL = () => {
   return API_URL;
 };

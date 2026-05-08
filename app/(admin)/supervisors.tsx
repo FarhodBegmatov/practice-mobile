@@ -5,11 +5,20 @@ import { Users, ChevronRight, Search, X, ArrowLeft, Phone, Plus, Edit2, Trash2, 
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/axios';
 
+interface Supervisor {
+  id: string | number;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  avatar_url?: string;
+}
+
 export default function AdminSupervisors() {
   const router = useRouter();
   const { departmentId, departmentName } = useLocalSearchParams<{ departmentId: string; departmentName: string }>();
   
-  const [supervisors, setSupervisors] = useState<any[]>([]);
+  const [supervisors, setSupervisors] = useState<Supervisor[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,7 +96,7 @@ export default function AdminSupervisors() {
     }
   };
 
-  const deleteSupervisor = async (id: string, name: string) => {
+  const deleteSupervisor = async (id: string | number, name: string) => {
     Alert.alert(
       'O\'qituvchini o\'chirish',
       `Rosdan ham "${name}" ni o'chirmoqchimisiz?`,
@@ -111,8 +120,8 @@ export default function AdminSupervisors() {
     );
   };
 
-  const openEditModal = (user: any) => {
-    setEditingId(user.id);
+  const openEditModal = (user: Supervisor) => {
+    setEditingId(user.id.toString());
     setForm({
       name: user.name || '',
       email: user.email || '',
@@ -135,13 +144,13 @@ export default function AdminSupervisors() {
     setForm({ name: '', email: '', phone: '', password: '', role: 'supervisor' });
   };
 
-  const filteredSupervisors = supervisors.filter((s: any) => 
+  const filteredSupervisors = supervisors.filter((s: Supervisor) => 
     s.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.email?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const renderSupervisorCard = ({ item }: { item: any }) => (
+  const renderSupervisorCard = ({ item }: { item: Supervisor }) => (
     <View style={styles.cardWrapper}>
       <TouchableOpacity 
         style={styles.card}
@@ -242,7 +251,7 @@ export default function AdminSupervisors() {
         ) : (
           <FlatList
             data={filteredSupervisors}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: Supervisor) => item.id.toString()}
             renderItem={renderSupervisorCard}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -295,7 +304,7 @@ export default function AdminSupervisors() {
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Rolni tanlang</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {ROLES.map((r: any) => (
+              {ROLES.map((r: { id: string, name: string }) => (
                 <TouchableOpacity
                   key={r.id}
                   style={styles.pickerItem}

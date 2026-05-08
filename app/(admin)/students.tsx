@@ -5,8 +5,18 @@ import { GraduationCap, ChevronRight, Search, X, ArrowLeft, Phone, Users as Grou
 import { useRouter } from 'expo-router';
 import api from '../../src/api/axios';
 
+interface Student {
+  id: string | number;
+  name: string;
+  phone: string;
+  avatar_url?: string;
+  group?: {
+    name: string;
+  };
+}
+
 export default function AdminStudents() {
-  const [students, setStudents] = useState([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,13 +46,13 @@ export default function AdminStudents() {
     fetchStudents();
   };
 
-  const filteredStudents = students.filter((s: any) => 
+  const filteredStudents = students.filter((s: Student) => 
     s.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.group?.name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const renderStudentCard = ({ item }: { item: any }) => (
+  const renderStudentCard = ({ item }: { item: Student }) => (
     <TouchableOpacity 
       style={styles.card}
       activeOpacity={0.8}
@@ -129,7 +139,7 @@ export default function AdminStudents() {
         ) : (
           <FlatList
             data={filteredStudents}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: Student) => item.id.toString()}
             renderItem={renderStudentCard}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}

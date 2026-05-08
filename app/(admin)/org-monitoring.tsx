@@ -7,9 +7,17 @@ import api from '../../src/api/axios';
 
 const { width } = Dimensions.get('window');
 
+interface FacultyStats {
+  id: number;
+  name: string;
+  students_count: number;
+  departments_count: number;
+  attendance_percentage: number;
+}
+
 export default function AdminOrgMonitoring() {
   const router = useRouter();
-  const [faculties, setFaculties] = useState([]);
+  const [faculties, setFaculties] = useState<FacultyStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [overallStats, setOverallStats] = useState({ 
@@ -60,7 +68,7 @@ export default function AdminOrgMonitoring() {
     fetchData();
   };
 
-  const renderFacultyRow = ({ item }: { item: any }) => (
+  const renderFacultyRow = ({ item }: { item: FacultyStats }) => (
     <TouchableOpacity 
       style={styles.facultyCard}
       activeOpacity={0.8}
@@ -149,7 +157,7 @@ export default function AdminOrgMonitoring() {
         ) : (
           <FlatList
             data={faculties}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: FacultyStats) => item.id.toString()}
             renderItem={renderFacultyRow}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}

@@ -32,7 +32,7 @@ export default function SupervisorMonitoring() {
       return;
     }
     try {
-      const response = await api.get(`/admin/attendance/daily/${groupId}`);
+      const response = await api.get(`/attendance/daily/${groupId}`);
       if (response.data?.status) {
         const dailyRecords = response.data.data.daily_records || [];
         setStudents(dailyRecords);

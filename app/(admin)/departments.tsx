@@ -5,12 +5,25 @@ import { Presentation, ChevronRight, Search, X, ArrowLeft, Building2, Plus, Chec
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import api from '../../src/api/axios';
 
+interface FacultyShort {
+  id: string | number;
+  name: string;
+  departments?: any[];
+}
+
+interface Department {
+  id: string | number;
+  name: string;
+  faculty_id?: string | number;
+  facultyName?: string;
+}
+
 export default function AdminDepartments() {
   const router = useRouter();
   const { facultyId, facultyName } = useLocalSearchParams<{ facultyId: string; facultyName: string }>();
 
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [allFaculties, setAllFaculties] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [allFaculties, setAllFaculties] = useState<FacultyShort[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -25,13 +38,13 @@ export default function AdminDepartments() {
     try {
       const response = await api.get('/org-admin/structure/faculties');
       if (response.data?.status) {
-        const facs = response.data.data || [];
+        const facs: FacultyShort[] = response.data.data || [];
         setAllFaculties(facs);
 
-        let allDepts: any[] = [];
-        facs.forEach((faculty: any) => {
+        let allDepts: Department[] = [];
+        facs.forEach((faculty: FacultyShort) => {
           if (!facultyId || faculty.id.toString() === facultyId) {
-            (faculty.departments || []).forEach((dept: any) => {
+            (faculty.departments || []).forEach((dept: Department) => {
               allDepts.push({ ...dept, facultyName: faculty.name });
             });
           }
@@ -83,7 +96,7 @@ export default function AdminDepartments() {
     }
   };
 
-  const deleteDepartment = async (id: string, name: string) => {
+  const deleteDepartment = async (id: string | number, name: string) => {
     Alert.alert(
       'Kafedrani o\'chirish',
       `Rosdan ham "${name}" kafedrasini o'chirmoqchimisiz?`,
@@ -107,11 +120,11 @@ export default function AdminDepartments() {
     );
   };
 
-  const openEditModal = (dept: any) => {
-    setEditingId(dept.id);
+  const openEditModal = (dept: Department) => {
+    setEditingId(dept.id.toString());
     setNewName(dept.name);
     // Find faculty ID from dept.faculty_id or by matching facultyName
-    const facId = dept.faculty_id || allFaculties.find((f: any) => f.name === dept.facultyName)?.id;
+    const facId = dept.faculty_id || allFaculties.find((f: FacultyShort) => f.name === dept.facultyName)?.id;
     setSelectedFacultyId(facId ? facId.toString() : null);
     setShowModal(true);
   };
@@ -130,14 +143,14 @@ export default function AdminDepartments() {
     setSelectedFacultyId(facultyId || null);
   };
 
-  const selectedFacultyName = allFaculties.find((f: any) => f.id.toString() === selectedFacultyId?.toString())?.name;
+  const selectedFacultyName = allFaculties.find((f: FacultyShort) => f.id.toString() === selectedFacultyId?.toString())?.name;
 
-  const filteredDepartments = departments.filter((d: any) =>
+  const filteredDepartments = departments.filter((d: Department) =>
     d.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     d.facultyName?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const renderDeptCard = ({ item }: { item: any }) => (
+  const renderDeptCard = ({ item }: { item: Department }) => (
     <View style={styles.cardWrapper}>
       <TouchableOpacity
         style={styles.card}
@@ -223,7 +236,7 @@ export default function AdminDepartments() {
         ) : (
           <FlatList
             data={filteredDepartments}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: Department) => item.id.toString()}
             renderItem={renderDeptCard}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
@@ -281,7 +294,7 @@ export default function AdminDepartments() {
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Fakultetni tanlang</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
-              {allFaculties.map((f: any) => (
+              {allFaculties.map((f: FacultyShort) => (
                 <TouchableOpacity
                   key={f.id}
                   style={styles.pickerItem}

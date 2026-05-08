@@ -40,7 +40,15 @@ export default function AdminProfile() {
     );
   };
 
-  const ActionItem = ({ icon: Icon, label, color, onPress, isLast = false }: any) => (
+  interface ActionItemProps {
+    icon: any;
+    label: string;
+    color: string;
+    onPress: () => void;
+    isLast?: boolean;
+  }
+
+  const ActionItem = ({ icon: Icon, label, color, onPress, isLast = false }: ActionItemProps) => (
     <TouchableOpacity 
       style={[styles.actionItem, isLast && { borderBottomWidth: 0 }]} 
       onPress={onPress}

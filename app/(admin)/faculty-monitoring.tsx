@@ -7,11 +7,20 @@ import api from '../../src/api/axios';
 
 const { width } = Dimensions.get('window');
 
+interface DepartmentStats {
+  id: number;
+  name: string;
+  students_count: number;
+  present_today: number;
+  groups_count: number;
+  attendance_percentage: number;
+}
+
 export default function AdminFacultyMonitoring() {
   const router = useRouter();
   const { facultyId, facultyName } = useLocalSearchParams<{ facultyId: string; facultyName: string }>();
   
-  const [departments, setDepartments] = useState([]);
+  const [departments, setDepartments] = useState<DepartmentStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [facultyStats, setFacultyStats] = useState({ students_count: 0, departments_count: 0, attendance_percentage: 0 });
@@ -24,12 +33,12 @@ export default function AdminFacultyMonitoring() {
       const response = await api.get(`/org-admin/statistics/faculties/${facultyId}/departments`);
       
       if (response.data?.status) {
-        const depts = response.data.data || [];
+        const depts: DepartmentStats[] = response.data.data || [];
         setDepartments(depts);
         
         // Calculate faculty totals from departments
-        const totalStudents = depts.reduce((acc, d) => acc + (d.students_count || 0), 0);
-        const totalPresent = depts.reduce((acc, d) => acc + (d.present_today || 0), 0);
+        const totalStudents = depts.reduce((acc: number, d: DepartmentStats) => acc + (d.students_count || 0), 0);
+        const totalPresent = depts.reduce((acc: number, d: DepartmentStats) => acc + (d.present_today || 0), 0);
         const avgPercentage = totalStudents > 0 ? round((totalPresent / totalStudents) * 100, 1) : 0;
         
         setFacultyStats({
@@ -46,7 +55,7 @@ export default function AdminFacultyMonitoring() {
     }
   }, [facultyId]);
 
-  const round = (value, precision) => {
+  const round = (value: number, precision: number) => {
     var multiplier = Math.pow(10, precision || 0);
     return Math.round(value * multiplier) / multiplier;
   }
@@ -60,7 +69,7 @@ export default function AdminFacultyMonitoring() {
     fetchData();
   };
 
-  const renderDeptRow = ({ item }: { item: any }) => (
+  const renderDeptRow = ({ item }: { item: DepartmentStats }) => (
     <TouchableOpacity 
       style={styles.card}
       activeOpacity={0.8}
@@ -135,7 +144,7 @@ export default function AdminFacultyMonitoring() {
         ) : (
           <FlatList
             data={departments}
-            keyExtractor={(item: any) => item.id.toString()}
+            keyExtractor={(item: DepartmentStats) => item.id.toString()}
             renderItem={renderDeptRow}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
