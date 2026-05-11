@@ -54,14 +54,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await api.get('/auth/me');
       set({ user: response.data.data, isLoading: false });
     } catch (e: any) {
-      console.error('Failed to fetch user', e);
+      console.error('Failed to fetch user:', e.message || e);
       
-      // Only clear storage and logout if it's an Auth error (401/403)
+      // If it's an Auth error (401/403), definitely clear the token
       if (e.response && (e.response.status === 401 || e.response.status === 403)) {
         await SecureStore.deleteItemAsync('auth_token');
         set({ token: null, user: null, isLoading: false });
       } else {
-        // For other errors (503, network, etc.), keep the token but stop loading
+        // For Network Error or other server errors, we still set isLoading to false
+        // but we keep user as null. The layout will handle the redirect if user is null.
         set({ isLoading: false });
       }
     }

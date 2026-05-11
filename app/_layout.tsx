@@ -21,16 +21,16 @@ export default function RootLayout() {
     const timeout = setTimeout(() => {
       const inAuthGroup = segments[0] === '(auth)';
 
-      if (!token && !inAuthGroup) {
+      if ((!token || !user) && !inAuthGroup) {
         router.replace('/(auth)/sign-in');
-      } else if (token) {
+      } else if (token && user) {
         const isGlobalScreen = ['profile-edit', 'notifications'].includes(segments[0]);
         if (!isGlobalScreen) {
-          if (user?.role === 'admin') {
+          if (user.role === 'admin') {
             if (segments[0] !== '(admin)') router.replace('/(admin)');
-          } else if (user?.role === 'auditor') {
+          } else if (user.role === 'auditor') {
             if (segments[0] !== '(auditor)') router.replace('/(auditor)');
-          } else if (user?.role === 'supervisor') {
+          } else if (user.role === 'supervisor') {
             if (segments[0] !== '(supervisor)') router.replace('/(supervisor)');
           } else {
             if (segments[0] !== '(tabs)') router.replace('/(tabs)');

@@ -11,6 +11,7 @@ if (debuggerHost) {
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${localIp}:8000/api/v1`;
 const getBaseURL = () => {
+  console.log('Using API_URL:', API_URL);
   return API_URL;
 };
 
